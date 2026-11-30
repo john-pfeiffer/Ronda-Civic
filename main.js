@@ -18,6 +18,9 @@
   const ZOOM_MAX = ZOOM_COVER * GROW_MAX;
   const FLAT = 1.1; // flat middle of each eye's lens, as a multiple of the grown eye's half-width
   const SHIFT = 0.7; // how far eyes slide apart as they grow, per half-width of growth
+  const SPIN_CATCH = 4.5; // radians of steady circling before the photo starts to turn
+  const CROSS_HOLD_MS = 3000; // how long the eyes stay crossed after a shake
+  const ROLL_AFTER_MS = 1100; // how long the eyes keep rolling once a spin stops
   const FOCUS_X = 902; // image x that stays centred on narrow screens (between the faces)
   const FOCUS_W = 930; // image width that must stay visible (the three faces)
 
@@ -151,6 +154,13 @@ void main() {
     rotTarget: 0,
     cross: 0,
     crossUntil: 0,
+    shakes: 0, // how many shakes in a row: 1 crosses the eyes, each one after flips an eye
+    shaking: false,
+    lastReversal: 0,
+    roll: 0, // how much the eyes are rolling (0..1)
+    rollPhase: 0,
+    rollSpeed: 0,
+    rollUntil: 0,
     fade: 0,
     fadeStart: 0,
     jx: 0,
@@ -320,6 +330,7 @@ void main() {
       restX: e.iris[0], restY: e.iris[1],
       r0: e.r,
       ox: 0, oy: 0, // where the iris is, relative to its place in the photo
+      crossDir: 1, // 1 = pulled toward the nose when crossed, -1 = away from it
       black: false,
       blackAmt: 0,
       lag: 0.038 + 0.008 * e.person + 0.003 * (i % 2),
@@ -436,7 +447,15 @@ void main() {
         if (dist / Math.max(dt, 1) > 0.35) {
           gesture.reversals.push(t);
           while (gesture.reversals.length && t - gesture.reversals[0] > 750) gesture.reversals.shift();
-          if (gesture.reversals.length >= 3) state.crossUntil = performance.now() + 700;
+          if (gesture.reversals.length >= 3) {
+            const now = performance.now();
+            if (!state.shaking) {
+              state.shaking = true;
+              state.shakes = now < state.crossUntil ? state.shakes + 1 : 1;
+            }
+            state.lastReversal = now;
+            state.crossUntil = now + CROSS_HOLD_MS;
+          }
         }
       } else if (gesture.spinning) {
         if (turn * gesture.spinSign > -0.12) {
@@ -455,7 +474,7 @@ void main() {
           sum += k.turn;
           abs += Math.abs(k.turn);
         }
-        if (Math.abs(sum) > 3.9 && Math.abs(sum) > abs * 0.85) {
+        if (Math.abs(sum) > SPIN_CATCH && Math.abs(sum) > abs * 0.85) {
           gesture.spinning = true;
           gesture.spinSign = Math.sign(sum);
           gesture.against = 0;
@@ -643,6 +662,7 @@ void main() {
   const fIris = new Float32Array(24);
   const fHole = new Float32Array(24);
   let lastT = 0;
+  let lastRotTarget = 0;
 
   function frame(t) {
     requestAnimationFrame(frame);
@@ -657,8 +677,28 @@ void main() {
     const ease = (tau) => 1 - Math.exp(-dt / tau);
     state.zoom += (state.zoomTarget - state.zoom) * ease(0.07);
     state.rot += (state.rotTarget - state.rot) * ease(0.045);
-    const crossing = t < state.crossUntil ? 1 : 0;
+    const now = performance.now();
+    if (state.shaking && now - state.lastReversal > 320) {
+      state.shaking = false; // that shake is over; the next one counts as a new one
+      gesture.reversals.length = 0;
+    }
+    const crossing = now < state.crossUntil ? 1 : 0;
     state.cross += (crossing - state.cross) * ease(crossing ? 0.07 : 0.16);
+
+    // Spinning the photo makes them dizzy: the eyes roll with it, keep going a moment, then snap back.
+    const turnRate = (state.rotTarget - lastRotTarget) / Math.max(dt, 0.001);
+    lastRotTarget = state.rotTarget;
+    if (gesture.spinning) {
+      const want = gesture.spinSign * clamp(Math.abs(turnRate) * 1.5, 7, 24);
+      state.rollSpeed += (want - state.rollSpeed) * ease(0.12);
+      state.rollUntil = now + ROLL_AFTER_MS;
+    } else if (Math.abs(state.rollSpeed) > 4.5) {
+      state.rollSpeed *= Math.exp(-dt / 0.7);
+    }
+    const rolling = now < state.rollUntil ? 1 : 0;
+    state.roll += (rolling - state.roll) * ease(rolling ? 0.09 : 0.03);
+    state.rollPhase += state.rollSpeed * dt;
+    if (state.roll > 0.002) touch();
     if (Math.abs(state.zoom - state.zoomTarget) > 1e-3 || Math.abs(state.rot - state.rotTarget) > 1e-4
       || state.cross > 0.002) touch();
 
@@ -703,8 +743,19 @@ void main() {
         ty /= over;
       }
       if (state.cross > 0.001) {
-        tx = mix(tx, e.inward * roamX * 0.97, state.cross);
-        ty = mix(ty, roamY * 0.25, state.cross);
+        // Crossed: pulled hard toward the nose but still tracking. From the second shake on,
+        // one eye per face points the other way, and which one alternates with every shake.
+        const flipped = state.shakes >= 2 && (state.shakes + (e.i % 2) + e.person) % 2 === 0;
+        e.crossDir += ((flipped ? -1 : 1) - e.crossDir) * ease(0.07);
+        tx = mix(tx, e.crossDir * e.inward * roamX * 0.97, 0.74 * state.cross);
+        ty = mix(ty, roamY * 0.25, 0.5 * state.cross);
+      } else {
+        e.crossDir = 1;
+      }
+      if (state.roll > 0.001) {
+        const a = state.rollPhase + e.person * 0.5 + (e.i % 2) * 0.25;
+        tx = mix(tx, Math.cos(a) * roamX * 0.95, state.roll);
+        ty = mix(ty, Math.sin(a) * roamY * 0.95, state.roll);
       }
       const gx = e.cx + tx * e.ax - ty * e.ay - e.restX;
       const gy = e.cy + tx * e.ay + ty * e.ax - e.restY;
@@ -721,10 +772,10 @@ void main() {
       }
     }
 
-    if (state.mode === 'play' && eyes.every((e) => e.black && e.blackAmt >= 1)) beginEnding(t);
+    if (state.mode === 'play' && eyes.every((e) => e.black && e.blackAmt >= 1)) beginEnding();
 
     if (state.mode === 'fading') {
-      const k = clamp((t - state.fadeStart) / FADE_MS, 0, 1);
+      const k = clamp((now - state.fadeStart) / FADE_MS, 0, 1);
       state.fade = k * k * (3 - 2 * k);
       if (!reducedMotion && t - state.jitterAt > 34) {
         state.jitterAt = t;
@@ -736,6 +787,7 @@ void main() {
     }
 
     draw();
+    if (state.mode === 'fading' && state.fade >= 1) state.mode = 'show'; // nothing left to draw
   }
 
   function draw() {
@@ -785,13 +837,14 @@ void main() {
   // ---------------------------------------------------------------------------
   // The ending
   // ---------------------------------------------------------------------------
-  const FADE_MS = 2600;
+  const FADE_MS = 1800;
+  const BEAT_MS = 350; // a beat with all six eyes dark before anything moves
 
-  function beginEnding(t) {
+  function beginEnding() {
     state.mode = 'fading';
-    state.fadeStart = t + 350; // a beat with all six eyes dark
+    state.fadeStart = performance.now() + BEAT_MS;
     canvas.classList.remove('over-eye');
-    setTimeout(runShow, 350 + FADE_MS + 150);
+    setTimeout(runShow, BEAT_MS);
   }
 
   function playClip() {
@@ -813,7 +866,7 @@ void main() {
       try {
         clip.currentTime = 0;
       } catch (err) { /* not seekable yet */ }
-      const length = isFinite(clip.duration) && clip.duration > 0 ? clip.duration * 1000 : 6500;
+      const length = isFinite(clip.duration) && clip.duration > 0 ? clip.duration * 1000 : 5500;
       timer = setTimeout(finish, length + 4000);
       const p = clip.play();
       if (p && p.catch) p.catch(finish);
@@ -821,11 +874,12 @@ void main() {
   }
 
   async function runShow() {
-    state.mode = 'show';
-    state.fade = 1;
-    draw();
+    // The photo shudders out while the video comes up through it.
+    state.fadeStart = performance.now();
+    clip.style.transition = reducedMotion ? 'none' : `opacity ${FADE_MS}ms ease-in-out`;
     clip.classList.add('on');
     await playClip();
+    state.mode = 'show';
 
     // the flash
     if (!flash.complete || !flash.naturalWidth) {
@@ -834,12 +888,13 @@ void main() {
     white.style.transition = 'none';
     white.style.opacity = reducedMotion ? '0' : '1';
     flash.classList.add('on');
+    clip.style.transition = 'none';
     clip.classList.remove('on');
     clip.pause();
-    await sleep(70);
-    white.style.transition = 'opacity 0.28s ease-out';
+    await sleep(45);
+    white.style.transition = 'opacity 0.18s ease-out';
     white.style.opacity = '0';
-    await sleep(reducedMotion ? 1100 : 620);
+    await sleep(reducedMotion ? 900 : 400);
     // hard cut: the photo turns into its own photocopy
     end.hidden = false;
     void end.offsetWidth;

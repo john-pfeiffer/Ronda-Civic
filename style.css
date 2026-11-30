@@ -46,11 +46,12 @@ body {
 
 #clip,
 #flash {
-  object-fit: contain;
-  background: #000;
+  object-fit: cover;
   opacity: 0;
   pointer-events: none;
 }
+/* the video fills the screen; on wide screens that crops in on the face */
+#clip { object-position: center 45%; }
 #clip.on,
 #flash.on { opacity: 1; }
 
@@ -60,14 +61,10 @@ body {
   pointer-events: none;
 }
 
-/* the flash fills the screen, framed the same as the photocopy it turns into */
+/* the flash is framed the same as the photocopy it turns into */
 #flash {
-  object-fit: cover;
+  background: #000;
   object-position: center 60%;
-}
-
-@media (orientation: portrait) {
-  #clip { object-fit: cover; }
 }
 
 /* ---- last screen: a photocopied flyer ---- */
