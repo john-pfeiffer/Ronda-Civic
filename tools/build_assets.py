@@ -20,7 +20,9 @@ What it makes
     toner.png        speckle used to wear the lettering on the last screen
     tape-N.webp      pieces of black tape cut out of the scan, for the two links
     video.mp4        IMG_7321.mov as H.264 (the .mov is HEVC, which most browsers refuse)
-    poster.jpg       social preview / no-WebGL fallback
+    poster.jpg       the photo as it is, shown if WebGL is unavailable
+    share.jpg        1200x630 crop of the photo for link previews
+    icon-*.png       one of the eyes, for the browser tab and home screen
 
 The eye outlines below were traced by hand on MCF06551.jpeg (pixel coordinates of that file).
 """
@@ -341,9 +343,21 @@ def main():
         os.path.join(OUT, "photo-lq.webp"), quality=50, method=6)
     poster = photo.resize((1600, round(1600 * photo.height / photo.width)), Image.LANCZOS)
     poster.save(os.path.join(OUT, "poster.jpg"), quality=82, optimize=True, progressive=True)
+    # link preview: the three of them, cropped to the 1200x630 card shape around the faces
+    f = photo.width / IMG_W
+    share = photo.crop((round(150 * f), round(230 * f), round(1650 * f), round(1017.5 * f)))
+    share.resize((1200, 630), Image.LANCZOS).save(
+        os.path.join(OUT, "share.jpg"), quality=86, optimize=True, progressive=True)
 
     log("iris")
     build_iris_atlas().save(os.path.join(OUT, "iris.webp"), quality=90, method=6, exact=True)
+    eye = Image.open(os.path.join(ROOT, SRC_IRIS[2])).convert("RGBA")
+    eye = eye.crop(eye.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox())
+    for size in (32, 180):
+        icon = Image.new("RGBA", (size, size), (0, 0, 0, 255))
+        dot = eye.resize((round(size * 0.86),) * 2, Image.LANCZOS)
+        icon.alpha_composite(dot, ((size - dot.width) // 2,) * 2)
+        icon.convert("RGB").save(os.path.join(OUT, f"icon-{size}.png"), optimize=True)
 
     log("flash")
     flash = Image.open(os.path.join(ROOT, SRC_FLASH)).convert("RGB")
