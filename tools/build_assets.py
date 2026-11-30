@@ -22,7 +22,8 @@ What it makes
     video.mp4        IMG_7321.mov as H.264 (the .mov is HEVC, which most browsers refuse)
     poster.jpg       the photo as it is, shown if WebGL is unavailable
     share.jpg        1200x630 crop of the photo for link previews
-    icon-*.png       one of the eyes, for the browser tab and home screen
+    icon-*.png       one of the eyes, for the browser tab, search results and home screen
+                     (also written to favicon.ico next to index.html)
 
 The eye outlines below were traced by hand on MCF06551.jpeg (pixel coordinates of that file).
 """
@@ -353,11 +354,16 @@ def main():
     build_iris_atlas().save(os.path.join(OUT, "iris.webp"), quality=90, method=6, exact=True)
     eye = Image.open(os.path.join(ROOT, SRC_IRIS[2])).convert("RGBA")
     eye = eye.crop(eye.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox())
-    for size in (32, 180):
-        icon = Image.new("RGBA", (size, size), (0, 0, 0, 255))
-        dot = eye.resize((round(size * 0.86),) * 2, Image.LANCZOS)
-        icon.alpha_composite(dot, ((size - dot.width) // 2,) * 2)
-        icon.convert("RGB").save(os.path.join(OUT, f"icon-{size}.png"), optimize=True)
+    # Tab and search-result icons are the bare eye; Google wants a multiple of 48 px.
+    for size in (32, 48, 192):
+        eye.resize((size, size), Image.LANCZOS).save(os.path.join(OUT, f"icon-{size}.png"), optimize=True)
+    eye.resize((48, 48), Image.LANCZOS).save(
+        os.path.join(ROOT, "favicon.ico"), sizes=[(16, 16), (32, 32), (48, 48)])
+    # Phones square it off themselves, so the home-screen one sits on black.
+    touch = Image.new("RGBA", (180, 180), (0, 0, 0, 255))
+    dot = eye.resize((156, 156), Image.LANCZOS)
+    touch.alpha_composite(dot, (12, 12))
+    touch.convert("RGB").save(os.path.join(OUT, "icon-180.png"), optimize=True)
 
     log("flash")
     flash = Image.open(os.path.join(ROOT, SRC_FLASH)).convert("RGB")
