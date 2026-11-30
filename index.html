@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Ronda Civic</title>
+<meta name="description" content="Ronda Civic. They can see you.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Ronda Civic">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/poster.jpg">
+<link rel="preload" as="fetch" href="assets/eyes.json" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="Jordan, Lieu and Cannon of Ronda Civic. Their eyes follow you."></canvas>
+
+<video id="clip" muted playsinline webkit-playsinline preload="none" disablepictureinpicture tabindex="-1" aria-hidden="true"></video>
+<img id="flash" alt="" decoding="async" aria-hidden="true">
+<div id="white" aria-hidden="true"></div>
+
+<section id="end" hidden>
+  <div class="end-inner">
+    <h1 id="end-artist">Ronda Civic</h1>
+    <p id="end-album" hidden></p>
+    <p class="end-line">Listen to the album</p>
+    <nav class="end-links" aria-label="Listen">
+      <a id="link-spotify" target="_blank" rel="noopener">Spotify</a>
+      <a id="link-apple" target="_blank" rel="noopener">Apple Music</a>
+    </nav>
+    <button id="again" type="button">Look again</button>
+  </div>
+</section>
+
+<noscript><img class="fallback" src="assets/poster.jpg" alt="Jordan, Lieu and Cannon of Ronda Civic"></noscript>
+<script src="main.js" defer></script>
+</body>
+</html>
