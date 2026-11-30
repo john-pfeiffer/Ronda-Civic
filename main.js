@@ -911,7 +911,7 @@ void main() {
   // ---------------------------------------------------------------------------
   // The ending
   // ---------------------------------------------------------------------------
-  const FADE_MS = 1800;
+  const FADE_MS = 800; // the video is short, so it has to arrive quickly
   const BEAT_MS = 350; // a beat with all six eyes dark before anything moves
 
   function beginEnding() {
@@ -940,11 +940,33 @@ void main() {
       try {
         clip.currentTime = 0;
       } catch (err) { /* not seekable yet */ }
-      const length = isFinite(clip.duration) && clip.duration > 0 ? clip.duration * 1000 : 5500;
+      const length = isFinite(clip.duration) && clip.duration > 0 ? clip.duration * 1000 : 2000;
       timer = setTimeout(finish, length + 4000);
       const p = clip.play();
       if (p && p.catch) p.catch(finish);
     });
+  }
+
+  // The video starts steady and shakes harder and harder until the flash cuts it off.
+  function shudderClip() {
+    if (reducedMotion) return;
+    let last = 0;
+    const step = (t) => {
+      if (!clip.classList.contains('on')) return;
+      requestAnimationFrame(step);
+      if (t - last < 30) return;
+      last = t;
+      const length = clip.duration;
+      const k = isFinite(length) && length > 0 ? clamp(clip.currentTime / length, 0, 1) : 0;
+      const amp = k * k;
+      const reach = Math.min(view.w, view.h) * 0.045 * amp;
+      const x = (Math.random() * 2 - 1) * reach;
+      const y = (Math.random() * 2 - 1) * reach;
+      const turn = (Math.random() * 2 - 1) * 2.2 * amp;
+      // grows a little as it shakes so its edges never show
+      clip.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${turn.toFixed(2)}deg) scale(${(1 + 0.16 * amp).toFixed(3)})`;
+    };
+    requestAnimationFrame(step);
   }
 
   async function runShow() {
@@ -952,6 +974,7 @@ void main() {
     state.fadeStart = performance.now();
     clip.style.transition = reducedMotion ? 'none' : `opacity ${FADE_MS}ms ease-in-out`;
     clip.classList.add('on');
+    shudderClip();
     await playClip();
     state.mode = 'show';
 
@@ -964,6 +987,7 @@ void main() {
     flash.classList.add('on');
     clip.style.transition = 'none';
     clip.classList.remove('on');
+    clip.style.transform = '';
     clip.pause();
     await sleep(45);
     white.style.transition = 'opacity 0.18s ease-out';
