@@ -19,7 +19,8 @@ What it makes
     logo.png         the band logo
     toner.png        speckle used to wear the lettering on the last screen
     tape-N.webp      pieces of black tape cut out of the scan, for the two links
-    video.mp4        IMG_7321.mov as H.264 (the .mov is HEVC, which most browsers refuse)
+    video.mp4        IMG_7321.mov minus its first second, as H.264 (the .mov is HEVC, which
+                     most browsers refuse)
     poster.jpg       the photo as it is, shown if WebGL is unavailable
     share.jpg        1200x630 crop of the photo for link previews
     icon-*.png       one of the eyes, for the browser tab, search results and home screen
@@ -401,6 +402,7 @@ def main():
         log("video")
         subprocess.run([
             "ffmpeg", "-v", "error", "-y", "-i", os.path.join(ROOT, SRC_VIDEO),
+            "-ss", "1",  # the first second is cut
             "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "23", "-profile:v", "high",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(OUT, "video.mp4"),
         ], check=True)
