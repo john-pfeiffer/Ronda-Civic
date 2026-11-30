@@ -14,6 +14,9 @@ What it makes
     iris.webp        Jordan | Lieu | Cannon iris tiles
     eyes.json        where each eye is, in 1920x1280 image units
     flash.jpg        DSCF1479, sized for the web
+    xerox.png        DSCF1479 as a black-and-white photocopy, for the last screen
+    logo.png         the band logo
+    toner.png        speckle used to wear the paper strips on the last screen
     video.mp4        IMG_7321.mov as H.264 (the .mov is HEVC, which most browsers refuse)
     poster.jpg       social preview / no-WebGL fallback
 
@@ -26,7 +29,7 @@ import subprocess
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 from scipy import ndimage as ndi
 
 Image.MAX_IMAGE_PIXELS = None
@@ -36,6 +39,7 @@ OUT = os.path.join(ROOT, "assets")
 SRC_PHOTO = "MCF06551.jpeg"
 SRC_FLASH = "DSCF1479.jpeg"
 SRC_VIDEO = "IMG_7321.mov"
+SRC_LOGO = "6998b32f2bced49ebf41c9ce_RC_v1 Large.png"
 SRC_IRIS = ["Jordan Eye.png", "lieu eye.png", "Cannon Eye.png"]  # person 0, 1, 2
 
 IMG_W, IMG_H = 1920, 1280          # the coordinate space the page works in
@@ -251,6 +255,38 @@ def u8(a):
     return np.clip(a + 0.5, 0, 255).astype(np.uint8)
 
 
+def photocopy(im, width=1100, seed=3):
+    """Hard black-and-white copy with clumpy toner grain, like the logo."""
+    g = ImageOps.grayscale(im)
+    g = g.resize((width, round(width * g.height / g.width)), Image.LANCZOS)
+    a = np.asarray(g, np.float32) / 255.0
+    a = a + 1.1 * (a - ndi.gaussian_filter(a, 14))            # local contrast
+    lo, hi = np.percentile(a, 6), np.percentile(a, 97)
+    a = np.clip((a - lo) / (hi - lo), 0, 1) ** 1.15
+    rng = np.random.default_rng(seed)
+    grain = ndi.gaussian_filter(rng.normal(0, 1, a.shape).astype(np.float32), 0.9)
+    grain /= grain.std()
+    spots = ndi.gaussian_filter(rng.normal(0, 1, a.shape).astype(np.float32), 5.0)
+    spots /= spots.std()
+    ink = (a + 0.20 * grain + 0.05 * spots) > 0.52
+    return Image.fromarray((ink * 255).astype(np.uint8), "L").convert("1")
+
+
+def toner_tile(size=256, seed=11):
+    """Mostly solid tile with pinholes and a few worn patches; used as a CSS mask."""
+    rng = np.random.default_rng(seed)
+    n = rng.normal(0, 1, (size, size)).astype(np.float32)
+    fine = ndi.gaussian_filter(n, 0.8, mode="wrap")
+    fine /= fine.std()
+    patch = ndi.gaussian_filter(rng.normal(0, 1, (size, size)).astype(np.float32), 9, mode="wrap")
+    patch /= patch.std()
+    solid = (fine + 0.7 * np.clip(patch - 0.8, 0, None)) < 1.9
+    alpha = ndi.gaussian_filter(solid.astype(np.float32), 0.45, mode="wrap")
+    rgba = np.zeros((size, size, 4), np.uint8)
+    rgba[..., 3] = u8(alpha * 255)
+    return Image.fromarray(rgba, "RGBA")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     photo = Image.open(os.path.join(ROOT, SRC_PHOTO)).convert("RGB")
@@ -279,12 +315,24 @@ def main():
     flash.thumbnail((1600, 2400), Image.LANCZOS)
     flash.save(os.path.join(OUT, "flash.jpg"), quality=80, optimize=True, progressive=True)
 
+    log("last screen")
+    photocopy(flash).save(os.path.join(OUT, "xerox.png"), optimize=True)
+    toner_tile().save(os.path.join(OUT, "toner.png"), optimize=True)
+    logo = Image.open(os.path.join(ROOT, SRC_LOGO)).convert("RGBA")
+    logo = logo.crop(logo.getchannel("A").getbbox())
+    logo = logo.resize((1600, round(1600 * logo.height / logo.width)), Image.LANCZOS)
+    # it is pure white on clear, so two palette entries are enough
+    cut = logo.getchannel("A").point(lambda v: 1 if v >= 128 else 0).convert("P")
+    cut.putpalette([0, 0, 0, 255, 255, 255])
+    cut.save(os.path.join(OUT, "logo.png"), transparency=0, bits=1, optimize=True)
+
     f = photo.width / IMG_W
     info = dict(
         image=[IMG_W, IMG_H],
         band=[round(bx / f, 4), round(by / f, 4), round(bw / f, 4), round(bh / f, 4)],
         tile=dict(count=len(SRC_IRIS), radius=TILE_R / TILE),
         flash=list(flash.size),
+        logo=list(logo.size),
         eyes=meta,
     )
     with open(os.path.join(OUT, "eyes.json"), "w") as fh:

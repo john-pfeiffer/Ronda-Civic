@@ -232,7 +232,7 @@ void main() {
   }
 
   async function start() {
-    $('end-artist').textContent = CONFIG.artist;
+    $('end-logo').alt = CONFIG.artist;
     if (CONFIG.album) {
       $('end-album').textContent = CONFIG.album;
       $('end-album').hidden = false;
@@ -281,6 +281,8 @@ void main() {
     clip.src = 'assets/video.mp4';
     clip.load();
     flash.src = 'assets/flash.jpg';
+    new Image().src = 'assets/xerox.png';
+    new Image().src = 'assets/toner.png';
   }
 
   function setupEyes() {
@@ -815,20 +817,17 @@ void main() {
     white.style.transition = 'opacity 0.28s ease-out';
     white.style.opacity = '0';
     await sleep(reducedMotion ? 1100 : 620);
-    flash.classList.remove('on');
-    await sleep(520);
-
+    // hard cut: the photo turns into its own photocopy
     end.hidden = false;
     void end.offsetWidth;
     end.classList.add('on');
+    flash.classList.remove('on');
     state.mode = 'end';
   }
 
   function again() {
     end.classList.remove('on');
-    setTimeout(() => {
-      end.hidden = true;
-    }, 500);
+    end.hidden = true;
     for (const e of eyes) {
       e.black = false;
       e.blackAmt = 0;

@@ -9,7 +9,7 @@ An interactive photo of Jordan, Lieu and Cannon. Open `index.html` through any w
 | Draw circles | The photo spins with you and stays where you stop |
 | Scroll, pinch, or press `+` / `-` | Their irises grow or shrink; past the point where the iris fills the eye, the whole eye grows |
 | Click or tap an eye | It goes black |
-| Black out all six | The screen shudders and fades, the video plays, `DSCF1479` flashes, then the Spotify / Apple Music screen |
+| Black out all six | The screen shudders and fades, the video plays, `DSCF1479` flashes, then it turns into a photocopied flyer with the logo and the Spotify / Apple Music links |
 
 `0` puts the zoom and rotation back.
 
@@ -30,7 +30,7 @@ Then open `http://localhost:8000/`. It has to be served (opening the file direct
 
 - `index.html`, `style.css`, `main.js`: the page.
 - `assets/`: web-sized files the page loads. Generated; do not edit by hand.
-- `tools/build_assets.py`: makes `assets/` from the originals in this folder (the photo, the three iris images, `DSCF1479.jpeg`, `IMG_7321.mov`). It also holds the hand-traced outline of each eye.
+- `tools/build_assets.py`: makes `assets/` from the originals in this folder (the photo, the three iris images, the logo, `DSCF1479.jpeg`, `IMG_7321.mov`). It also holds the hand-traced outline of each eye.
 
 To rebuild after changing an original:
 
