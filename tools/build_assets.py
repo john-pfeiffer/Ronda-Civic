@@ -229,6 +229,8 @@ def build_eyes(photo):
             c=[round(cx / f, 3), round(cy / f, 3)],
             a=round(float(np.abs(along).max()) / f, 3),
             b=round(float(np.abs(across).max()) / f, 3),
+            top=round(float(-across.min()) / f, 3),   # opening above / below its centre line
+            bot=round(float(across.max()) / f, 3),
             ang=round(ang, 4),
             iris=[round(ix / f, 3), round(iy / f, 3)],
             r=round(ir / f, 3),
@@ -403,6 +405,9 @@ def main():
         subprocess.run([
             "ffmpeg", "-v", "error", "-y", "-i", os.path.join(ROOT, SRC_VIDEO),
             "-ss", "1",  # the first second is cut
+            # The clip has black bars baked in above and below, and its own black is slightly
+            # grey: trim to the picture and pull the black point down to true black.
+            "-vf", "crop=1080:1680:0:120,colorlevels=rimin=0.04:gimin=0.04:bimin=0.04",
             "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "23", "-profile:v", "high",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(OUT, "video.mp4"),
         ], check=True)

@@ -68,6 +68,8 @@ uniform vec2 uDir[6];   // unit vector toward the other eye of the same face
 uniform vec4 uLens[6];  // 1/growth, flat radius, radius toward the other eye, radius elsewhere
 uniform vec4 uIrisP[6]; // x, y, radius, atlas tile
 uniform vec4 uHole[6];  // x, y, reach, radius of the black-out
+uniform vec4 uLid[6];   // direction along the eye (x, y), half-width, how far shut (0..1)
+uniform vec2 uLidB[6];  // how far the opening reaches above and below its centre line
 uniform float uTiles;
 uniform float uTileR;
 uniform float uFade;
@@ -94,27 +96,53 @@ void main() {
   }
   vec2 src = p + pull / max(1.0, wsum);
 
-  vec3 col = texture2D(uPhoto, src / uImg).rgb;
-  vec2 bv = (src - uBand.xy) / uBand.zw;
-  vec2 be = min(bv, 1.0 - bv) * uBand.zw;
-  float inBand = clamp(min(be.x, be.y) / 14.0, 0.0, 1.0);
-  vec2 bc = clamp(bv, 0.0, 1.0);
-  col = mix(col, texture2D(uEyes, bc).rgb, inBand * uBandOn);
-  vec3 glint = texture2D(uGlint, bc).rgb * inBand;
-  float open = texture2D(uMask, bc).r * inBand;
-
   // Which eye, if any, this pixel belongs to.
   vec4 iris = vec4(0.0, 0.0, 1.0, 0.0);
+  vec4 lid = vec4(1.0, 0.0, 1.0, 0.0);
+  vec2 lidB = vec2(1.0);
+  vec2 hc = vec2(0.0);
   float mine = 0.0;
   float blackR = 0.0;
   for (int i = 0; i < 6; i++) {
     if (distance(src, uHole[i].xy) < uHole[i].z) {
       iris = uIrisP[i];
       blackR = uHole[i].w;
+      lid = uLid[i];
+      lidB = uLidB[i];
+      hc = uHole[i].xy;
       mine = 1.0;
     }
   }
-  open *= mine;
+
+  // Blink: the skin above the eye is stretched down over it, lash line first.
+  vec2 skin = src;
+  float shut = 0.0;
+  float lash = 0.0;
+  if (mine > 0.0 && lid.w > 0.0) {
+    vec2 down = vec2(-lid.y, lid.x);
+    float lx = dot(src - hc, lid.xy);
+    float ly = dot(src - hc, down);
+    float arch = clamp(1.0 - (lx / lid.z) * (lx / lid.z), 0.0, 1.0);
+    float top = -lidB.x * arch;
+    float edge = mix(top, lidB.y * arch, lid.w);
+    float reach = (lidB.x + lidB.y) * 1.4;
+    if (ly < edge && ly > top - reach) {
+      float t = (ly - (top - reach)) / (edge - (top - reach));
+      skin = hc + lid.xy * lx + down * (top - reach + t * reach);
+      shut = 1.0;
+      lash = smoothstep(edge - 1.1, edge, ly) * arch * lid.w;
+    }
+  }
+
+  vec3 col = texture2D(uPhoto, skin / uImg).rgb;
+  vec2 bv = (skin - uBand.xy) / uBand.zw;
+  vec2 be = min(bv, 1.0 - bv) * uBand.zw;
+  float inBand = clamp(min(be.x, be.y) / 14.0, 0.0, 1.0);
+  vec2 bc = clamp(bv, 0.0, 1.0);
+  col = mix(col, texture2D(uEyes, bc).rgb, inBand * uBandOn);
+  col *= 1.0 - 0.45 * lash;
+  vec3 glint = texture2D(uGlint, bc).rgb * inBand;
+  float open = texture2D(uMask, bc).r * inBand * mine * (1.0 - shut);
 
   vec2 q = (src - iris.xy) / iris.z;
   float d = length(q);
@@ -128,7 +156,7 @@ void main() {
 
   float black = (1.0 - smoothstep(blackR - aa, blackR + aa, d * iris.z)) * open * step(0.001, blackR);
   col *= 1.0 - black;
-  col += glint * mine * (1.0 - 0.92 * black);
+  col += glint * mine * (1.0 - shut) * (1.0 - 0.92 * black);
 
   vec2 ed = min(p, uImg - p) / uInvScale;
   col *= clamp(min(ed.x, ed.y) + 0.5, 0.0, 1.0);
@@ -248,7 +276,7 @@ void main() {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     for (const name of ['uRes', 'uCenter', 'uFocus', 'uInvScale', 'uRot', 'uImg', 'uBand', 'uPhoto', 'uEyes',
-      'uMask', 'uGlint', 'uIris', 'uSrc', 'uDst', 'uDir', 'uLens', 'uIrisP', 'uHole', 'uTiles', 'uTileR', 'uFade', 'uBandOn']) {
+      'uMask', 'uGlint', 'uIris', 'uSrc', 'uDst', 'uDir', 'uLens', 'uIrisP', 'uHole', 'uLid', 'uLidB', 'uTiles', 'uTileR', 'uFade', 'uBandOn']) {
       uni[name] = gl.getUniformLocation(prog, name);
     }
   }
@@ -331,6 +359,10 @@ void main() {
       r0: e.r,
       ox: 0, oy: 0, // where the iris is, relative to its place in the photo
       crossDir: 1, // 1 = pulled toward the nose when crossed, -1 = away from it
+      top: e.top * 1.15 + 0.25, bot: e.bot * 1.2 + 0.3, // lid travel, with a little overshoot
+      blinkAt: -1, // when the current blink started
+      lid: 0, // how far shut (0..1)
+      going: false, // tapped: goes black the moment the lid is down
       black: false,
       blackAmt: 0,
       lag: 0.038 + 0.008 * e.person + 0.003 * (i % 2),
@@ -526,10 +558,26 @@ void main() {
   }
 
   function poke(e) {
-    if (state.mode !== 'play' || !state.live || e.black) return;
-    e.black = true;
+    if (state.mode !== 'play' || !state.live || e.black || e.going) return;
+    e.going = true; // it blinks, and comes back black
+    blink(e, 0);
     primeClip();
     touch();
+  }
+
+  const BLINK_SHUT = 70; // ms to close
+  const BLINK_HOLD = 50;
+  const BLINK_OPEN = 130;
+
+  function blink(e, delay) {
+    if (e.blinkAt >= 0) return;
+    e.blinkAt = performance.now() + delay;
+    touch();
+  }
+
+  function blinkAll() {
+    if (state.mode !== 'play' || !state.live) return;
+    for (const e of eyes) blink(e, e.person * 35 + Math.random() * 25);
   }
 
   function bindInput() {
@@ -595,6 +643,7 @@ void main() {
         if (press.moved <= slop && t - press.t < 700) {
           const hit = eyeAt(ev.clientX, ev.clientY, press.touch);
           if (hit) poke(hit);
+          else blinkAll(); // a click anywhere else makes them all flinch
         }
       }
       if (press && press.id === ev.pointerId) press = null;
@@ -661,6 +710,8 @@ void main() {
   const fLens = new Float32Array(24);
   const fIris = new Float32Array(24);
   const fHole = new Float32Array(24);
+  const fLid = new Float32Array(24);
+  const fLidB = new Float32Array(12);
   let lastT = 0;
   let lastRotTarget = 0;
 
@@ -764,12 +815,29 @@ void main() {
       e.oy += (gy - e.oy) * k;
       if (Math.abs(gx - e.ox) + Math.abs(gy - e.oy) > 0.01) touch();
 
-      if (e.black && e.blackAmt < 1) {
-        e.blackAmt = Math.min(1, e.blackAmt + dt / 0.32);
+      if (e.blinkAt >= 0) {
+        const bt = now - e.blinkAt;
+        if (bt < 0) {
+          e.lid = 0;
+        } else if (bt < BLINK_SHUT) {
+          e.lid = bt / BLINK_SHUT;
+        } else if (bt < BLINK_SHUT + BLINK_HOLD) {
+          e.lid = 1;
+        } else if (bt < BLINK_SHUT + BLINK_HOLD + BLINK_OPEN) {
+          const k = (bt - BLINK_SHUT - BLINK_HOLD) / BLINK_OPEN;
+          e.lid = 1 - k * k * (3 - 2 * k);
+        } else {
+          e.lid = 0;
+          e.blinkAt = -1;
+        }
+        if (e.going && bt >= BLINK_SHUT) {
+          e.going = false;
+          e.black = true;
+          e.blackAmt = 1; // swapped behind the closed lid
+        }
         touch();
-      } else if (!e.black && e.blackAmt > 0) {
-        e.blackAmt = 0;
       }
+      if (state.debugLid !== undefined) e.lid = state.debugLid; // rondaCivic.state.debugLid = 0.5 freezes a blink
     }
 
     if (state.mode === 'play' && eyes.every((e) => e.black && e.blackAmt >= 1)) beginEnding();
@@ -821,9 +889,13 @@ void main() {
       fHole[i * 4] = e.cx;
       fHole[i * 4 + 1] = e.cy;
       fHole[i * 4 + 2] = e.a * 1.6;
-      const b = e.blackAmt;
-      const eased = 1 - (1 - b) * (1 - b);
-      fHole[i * 4 + 3] = b <= 0 ? 0 : b >= 1 ? 1e4 : mix(e.r * 0.34, e.a * 2.4, eased);
+      fHole[i * 4 + 3] = e.blackAmt >= 1 ? 1e4 : 0;
+      fLid[i * 4] = e.ax;
+      fLid[i * 4 + 1] = e.ay;
+      fLid[i * 4 + 2] = e.a * 1.04;
+      fLid[i * 4 + 3] = e.lid;
+      fLidB[i * 2] = e.top;
+      fLidB[i * 2 + 1] = e.bot;
     }
     gl.uniform2fv(uni.uSrc, fSrc);
     gl.uniform2fv(uni.uDst, fDst);
@@ -831,6 +903,8 @@ void main() {
     gl.uniform4fv(uni.uLens, fLens);
     gl.uniform4fv(uni.uIrisP, fIris);
     gl.uniform4fv(uni.uHole, fHole);
+    gl.uniform4fv(uni.uLid, fLid);
+    gl.uniform2fv(uni.uLidB, fLidB);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
