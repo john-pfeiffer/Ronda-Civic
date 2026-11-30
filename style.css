@@ -60,16 +60,19 @@ body {
   pointer-events: none;
 }
 
+/* the flash fills the screen, framed the same as the photocopy it turns into */
+#flash {
+  object-fit: cover;
+  object-position: center 60%;
+}
+
 @media (orientation: portrait) {
-  #clip,
-  #flash { object-fit: cover; }
+  #clip { object-fit: cover; }
 }
 
 /* ---- last screen: a photocopied flyer ---- */
 
 #end {
-  --paper: #f6f6f2;
-  --ink: #0a0a0a;
   display: grid;
   place-items: center;
   padding: max(20px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
@@ -81,12 +84,12 @@ body {
 #end[hidden] { display: none; }
 #end.on { opacity: 1; }
 
-/* the flash photo, run through the copier */
+/* the flash photo, run through the copier, filling the screen */
 #end::before {
   content: "";
   position: fixed;
   inset: -6px;
-  background: url("assets/xerox.png") center / contain no-repeat;
+  background: url("assets/xerox.png") center 60% / cover no-repeat;
   opacity: 0.34;
   pointer-events: none;
 }
@@ -97,14 +100,14 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  width: min(100%, 760px, 92vh);
+  width: min(100%, 760px, 96vh);
 }
 
 .logo {
   --r: -3deg;
   align-self: center;
   width: 100%;
-  margin: 0 0 clamp(14px, 4vh, 34px);
+  margin: 0 0 clamp(10px, 3vh, 26px);
   transform: rotate(var(--r));
 }
 .logo img {
@@ -113,110 +116,72 @@ body {
   height: auto;
 }
 
-/* strips of paper, cut by hand */
-.strip {
-  position: relative;
-  margin: 0;
-  padding: 0.5em 0.85em 0.42em;
-  background: var(--paper);
-  color: var(--ink);
-  font-weight: 700;
-  line-height: 1.1;
-  text-decoration: none;
-  white-space: nowrap;
-  transform: rotate(var(--r));
-  -webkit-mask-image: url("assets/toner.png");
-  mask-image: url("assets/toner.png");
-  -webkit-mask-size: 256px 256px;
-  mask-size: 256px 256px;
-}
-
-.strip-note,
-.strip-album {
-  --r: 1.6deg;
-  margin-left: 4%;
-  font-size: clamp(0.85rem, 3.5vw, 1.15rem);
-  clip-path: polygon(0 9%, 98.5% 0, 100% 88%, 1.5% 100%);
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-.strip-album {
-  --r: -1.2deg;
-  margin-left: 22%;
-  margin-bottom: 8px;
-  font-style: italic;
-}
-
 .end-links {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   width: 100%;
-  margin-top: clamp(8px, 1.6vh, 14px);
-  font-size: clamp(1.3rem, 6.4vw, 2.2rem);
+  font-size: clamp(1.4rem, 7vw, 2.7rem);
+  font-weight: 700;
   text-transform: uppercase;
 }
-.end-links .strip { letter-spacing: 0.02em; }
-.end-links span { letter-spacing: -0.12em; }
 
-.strip-a {
-  --r: -2.2deg;
-  margin-left: 9%;
-  clip-path: polygon(0.6% 5%, 99.3% 0, 100% 94%, 97.4% 100%, 0 91%);
-  -webkit-mask-position: 40px 90px;
-  mask-position: 40px 90px;
+/* each link is written on a piece of black tape */
+.tape {
+  display: block;
+  padding: 0.95em 1.45em 0.85em;
+  background: center / 100% 100% no-repeat;
+  color: #f6f6f2;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  white-space: nowrap;
+  transform: rotate(var(--r));
 }
-.strip-b {
-  --r: 1.4deg;
-  margin: -0.14em 0 0 27%;
-  clip-path: polygon(0 0, 98.2% 7%, 100% 100%, 1.2% 93%);
-  -webkit-mask-position: 150px 20px;
-  mask-position: 150px 20px;
+.tape span {
+  display: block;
+  -webkit-mask-image: url("assets/toner.png");
+  mask-image: url("assets/toner.png");
+  -webkit-mask-size: 256px 256px;
+  mask-size: 256px 256px;
+}
+.tape-a {
+  --r: -3deg;
+  margin-left: 7%;
+  background-image: url("assets/tape-1.webp");
+}
+.tape-b {
+  --r: 2deg;
+  margin: -0.42em 0 0 20%;
+  background-image: url("assets/tape-4.webp");
+}
+.tape-b span {
+  -webkit-mask-position: 120px 60px;
+  mask-position: 120px 60px;
 }
 
-a.strip:hover,
-a.strip:focus-visible {
-  background: var(--ink);
-  color: var(--paper);
-  outline: 3px solid var(--paper);
-  outline-offset: -3px;
+.tape:hover,
+.tape:focus-visible {
+  color: #fff;
+  outline: none;
+  transform: rotate(calc(var(--r) * -0.6)) scale(1.06);
+}
+.tape:hover span,
+.tape:focus-visible span {
+  text-decoration: underline;
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.16em;
   -webkit-mask-image: none;
   mask-image: none;
 }
-a.strip:active { transform: rotate(var(--r)) translate(2px, 3px); }
-
-#again {
-  --r: -1deg;
-  align-self: flex-end;
-  margin: clamp(22px, 5vh, 44px) 3% 0 0;
-  padding: 0.35em 0.1em;
-  border: 0;
-  border-bottom: 2px solid currentColor;
-  background: none;
-  color: var(--paper);
-  font: inherit;
-  font-size: clamp(0.8rem, 3.2vw, 0.95rem);
-  font-weight: 700;
-  cursor: pointer;
-  transform: rotate(var(--r));
-}
-#again:hover,
-#again:focus-visible {
-  background: var(--paper);
-  color: var(--ink);
-  outline: none;
-}
+.tape:active { transform: rotate(var(--r)) scale(0.97); }
 
 /* pieces get slapped down one at a time */
 #end.on .logo,
-#end.on .strip,
-#end.on #again { animation: slap 0.22s steps(1) both; }
+#end.on .tape { animation: slap 0.22s steps(1) both; }
 #end.on .logo { animation-delay: 0.12s; }
-#end.on .strip-album,
-#end.on .strip-note { animation-delay: 0.5s; }
-#end.on .strip-a { animation-delay: 0.72s; }
-#end.on .strip-b { animation-delay: 0.9s; }
-#end.on #again { animation-delay: 1.5s; }
+#end.on .tape-a { animation-delay: 0.6s; }
+#end.on .tape-b { animation-delay: 0.82s; }
 
 @keyframes slap {
   0% { opacity: 0; transform: rotate(var(--r)) scale(1.12); }
@@ -237,22 +202,17 @@ a.strip:active { transform: rotate(var(--r)) translate(2px, 3px); }
   66% { transform: translate(1px, -2px); }
 }
 
-@media (orientation: portrait) {
-  #end::before { background-size: cover; }
-}
-
 @media (orientation: landscape) and (max-height: 520px) {
-  .flyer { flex-direction: row; flex-wrap: wrap; align-items: center; width: min(100%, 900px); }
-  .logo { width: 46%; margin: 0 4% 0 0; }
-  .end-links { width: 50%; font-size: clamp(1.1rem, 3.4vw, 1.7rem); }
-  .strip-note, .strip-album { display: none; }
-  #again { position: absolute; right: 0; bottom: -2.2em; margin: 0; }
+  .flyer { flex-direction: row; align-items: center; width: min(100%, 900px); }
+  .logo { width: 46%; margin: 0 2% 0 0; }
+  .end-links { width: 52%; font-size: clamp(1.1rem, 3.6vw, 1.8rem); }
+  .tape-a { margin-left: 0; }
+  .tape-b { margin-left: 18%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   #stage { transition-duration: 0.01s; }
   #end.on::before,
   #end.on .logo,
-  #end.on .strip,
-  #end.on #again { animation: none; }
+  #end.on .tape { animation: none; }
 }

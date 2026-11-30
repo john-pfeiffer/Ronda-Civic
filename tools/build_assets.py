@@ -16,7 +16,8 @@ What it makes
     flash.jpg        DSCF1479, sized for the web
     xerox.png        DSCF1479 as a black-and-white photocopy, for the last screen
     logo.png         the band logo
-    toner.png        speckle used to wear the paper strips on the last screen
+    toner.png        speckle used to wear the lettering on the last screen
+    tape-N.webp      pieces of black tape cut out of the scan, for the two links
     video.mp4        IMG_7321.mov as H.264 (the .mov is HEVC, which most browsers refuse)
     poster.jpg       social preview / no-WebGL fallback
 
@@ -40,6 +41,8 @@ SRC_PHOTO = "MCF06551.jpeg"
 SRC_FLASH = "DSCF1479.jpeg"
 SRC_VIDEO = "IMG_7321.mov"
 SRC_LOGO = "6998b32f2bced49ebf41c9ce_RC_v1 Large.png"
+SRC_TAPE = "valeria-reverdo-L9pXCSkmyQM-unsplash.jpg"
+TAPE_USED = (1, 4)                 # which pieces of tape the page uses, counted top to bottom
 SRC_IRIS = ["Jordan Eye.png", "lieu eye.png", "Cannon Eye.png"]  # person 0, 1, 2
 
 IMG_W, IMG_H = 1920, 1280          # the coordinate space the page works in
@@ -272,6 +275,34 @@ def photocopy(im, width=1100, seed=3):
     return Image.fromarray((ink * 255).astype(np.uint8), "L").convert("1")
 
 
+def cut_out_tape(path, width=900):
+    """Lifts each piece of black tape off the white paper, top to bottom."""
+    scan = Image.open(path).convert("RGB")
+    grey = np.asarray(ImageOps.grayscale(scan), np.float32)
+    dark = grey < 120
+    dark = ndi.binary_closing(dark, iterations=6)       # bridge the shiny creases
+    dark = ndi.binary_fill_holes(dark)
+    dark = ndi.binary_opening(dark, iterations=3)       # drop dust
+    labels, count = ndi.label(dark)
+    boxes = ndi.find_objects(labels)
+    pieces = []
+    for i, box in enumerate(boxes):
+        if (labels[box] == i + 1).sum() < 0.01 * dark.size:
+            continue
+        pad = 12
+        y0, y1 = max(box[0].start - pad, 0), min(box[0].stop + pad, grey.shape[0])
+        x0, x1 = max(box[1].start - pad, 0), min(box[1].stop + pad, grey.shape[1])
+        alpha = (labels[y0:y1, x0:x1] == i + 1).astype(np.float32)
+        alpha = ndi.binary_erosion(alpha > 0.5, iterations=2).astype(np.float32)  # no paper halo
+        alpha = ndi.gaussian_filter(alpha, 1.2)
+        rgb = np.asarray(scan.crop((x0, y0, x1, y1)), np.float32)
+        rgba = np.dstack([rgb, alpha * 255])
+        piece = Image.fromarray(u8(rgba), "RGBA")
+        piece = piece.resize((width, round(width * piece.height / piece.width)), Image.LANCZOS)
+        pieces.append((y0, piece))
+    return [p for _, p in sorted(pieces, key=lambda t: t[0])]
+
+
 def toner_tile(size=256, seed=11):
     """Mostly solid tile with pinholes and a few worn patches; used as a CSS mask."""
     rng = np.random.default_rng(seed)
@@ -318,6 +349,9 @@ def main():
     log("last screen")
     photocopy(flash).save(os.path.join(OUT, "xerox.png"), optimize=True)
     toner_tile().save(os.path.join(OUT, "toner.png"), optimize=True)
+    for n, piece in enumerate(cut_out_tape(os.path.join(ROOT, SRC_TAPE)), 1):
+        if n in TAPE_USED:
+            piece.save(os.path.join(OUT, f"tape-{n}.webp"), quality=88, method=6)
     logo = Image.open(os.path.join(ROOT, SRC_LOGO)).convert("RGBA")
     logo = logo.crop(logo.getchannel("A").getbbox())
     logo = logo.resize((1600, round(1600 * logo.height / logo.width)), Image.LANCZOS)

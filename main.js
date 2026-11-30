@@ -6,7 +6,6 @@
   // ---------------------------------------------------------------------------
   const CONFIG = {
     artist: 'Ronda Civic',
-    album: '', // album title for the last screen; leave empty to hide the line
     links: {
       // Swap these for the album's own pages. Until then they open a search for the band.
       spotify: 'https://open.spotify.com/search/Ronda%20Civic',
@@ -233,10 +232,6 @@ void main() {
 
   async function start() {
     $('end-logo').alt = CONFIG.artist;
-    if (CONFIG.album) {
-      $('end-album').textContent = CONFIG.album;
-      $('end-album').hidden = false;
-    }
     $('link-spotify').href = CONFIG.links.spotify;
     $('link-apple').href = CONFIG.links.appleMusic;
 
@@ -283,6 +278,8 @@ void main() {
     flash.src = 'assets/flash.jpg';
     new Image().src = 'assets/xerox.png';
     new Image().src = 'assets/toner.png';
+    new Image().src = 'assets/tape-1.webp';
+    new Image().src = 'assets/tape-4.webp';
   }
 
   function setupEyes() {
@@ -607,7 +604,6 @@ void main() {
     document.addEventListener('visibilitychange', touch);
     canvas.addEventListener('webglcontextlost', (ev) => ev.preventDefault());
     canvas.addEventListener('webglcontextrestored', () => location.reload());
-    $('again').addEventListener('click', again);
   }
 
   // ---------------------------------------------------------------------------
@@ -823,27 +819,6 @@ void main() {
     end.classList.add('on');
     flash.classList.remove('on');
     state.mode = 'end';
-  }
-
-  function again() {
-    end.classList.remove('on');
-    end.hidden = true;
-    for (const e of eyes) {
-      e.black = false;
-      e.blackAmt = 0;
-    }
-    state.fade = 0;
-    state.jx = 0;
-    state.jy = 0;
-    state.jr = 0;
-    state.rot = 0;
-    state.rotTarget = 0;
-    state.zoom = 1;
-    state.zoomTarget = 1;
-    state.crossUntil = 0;
-    pointer.has = false;
-    state.mode = 'play';
-    touch();
   }
 
   // For poking at it from the console.

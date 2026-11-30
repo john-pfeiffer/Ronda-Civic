@@ -10,6 +10,8 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="assets/poster.jpg">
 <link rel="preload" as="fetch" href="assets/eyes.json" crossorigin>
+<link rel="preload" as="image" href="assets/photo.webp" type="image/webp">
+<link rel="preload" as="image" href="assets/eyes.webp" type="image/webp">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,13 +24,10 @@
 <section id="end" hidden>
   <div class="flyer">
     <h1 class="logo"><img id="end-logo" src="assets/logo.png" width="1600" height="992" alt="Ronda Civic"></h1>
-    <p id="end-album" class="strip strip-album" hidden></p>
-    <p class="strip strip-note">hear the album</p>
     <nav class="end-links" aria-label="Listen">
-      <a id="link-spotify" class="strip strip-a" target="_blank" rel="noopener">Spotify <span aria-hidden="true">&gt;&gt;</span></a>
-      <a id="link-apple" class="strip strip-b" target="_blank" rel="noopener">Apple Music <span aria-hidden="true">&gt;&gt;</span></a>
+      <a id="link-spotify" class="tape tape-a" target="_blank" rel="noopener"><span>Spotify</span></a>
+      <a id="link-apple" class="tape tape-b" target="_blank" rel="noopener"><span>Apple Music</span></a>
     </nav>
-    <button id="again" type="button">look again</button>
   </div>
 </section>
 
