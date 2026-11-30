@@ -1,0 +1,7 @@
+# Only the page and assets/ go live. The originals stay in the repo.
+/*.png
+/*.jpg
+/*.jpeg
+/*.mov
+/tools
+/README.md
