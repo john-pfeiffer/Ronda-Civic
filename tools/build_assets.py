@@ -6,14 +6,15 @@
     python3 tools/build_assets.py --no-video # skip the ffmpeg step
 
 What it makes
-    photo.webp       the group photo, 2880 wide
+    photo.webp       the group photo, 2880 wide, irises painted out
+    photo-lq.webp    tiny untouched copy of the photo, for an instant first paint
     eyes.webp        full-resolution strip around the six eyes with the original
                      irises painted out, so the new ones have clean whites behind them
     eyes-mask.png    the eye openings: white where an iris may show
     eyes-glint.webp  the original flash catchlights and Jordan's lens glare, added back on top
     iris.webp        Jordan | Lieu | Cannon iris tiles
     eyes.json        where each eye is, in 1920x1280 image units
-    flash.jpg        DSCF1479, sized for the web
+    flash.webp       DSCF1479, sized for the web
     xerox.png        DSCF1479 as a black-and-white photocopy, for the last screen
     logo.png         the band logo
     toner.png        speckle used to wear the lettering on the last screen
@@ -48,7 +49,7 @@ SRC_IRIS = ["Jordan Eye.png", "lieu eye.png", "Cannon Eye.png"]  # person 0, 1, 
 IMG_W, IMG_H = 1920, 1280          # the coordinate space the page works in
 PHOTO_W, PHOTO_H = 2880, 1920      # size of photo.webp
 BAND = (1400, 1500, 2672, 704)     # x, y, w, h of the eye strip in source pixels
-TILE, TILE_R = 512, 240            # iris tile size and the iris radius inside it
+TILE, TILE_R = 256, 120            # iris tile size and the iris radius inside it
 SS = 4                             # supersampling for the traced outlines
 
 # poly: eye opening, clockwise from the image-left corner along the upper lid.
@@ -326,7 +327,7 @@ def main():
     log("eyes")
     band, mask, glint, meta = build_eyes(photo)
     bx, by, bw, bh = BAND
-    Image.fromarray(u8(band)).save(os.path.join(OUT, "eyes.webp"), quality=92, method=6)
+    Image.fromarray(u8(band)).save(os.path.join(OUT, "eyes.webp"), quality=86, method=6)
     Image.fromarray(u8(mask * 255), "L").save(os.path.join(OUT, "eyes-mask.png"), optimize=True)
     Image.fromarray(u8(glint)).save(os.path.join(OUT, "eyes-glint.webp"), quality=92, method=6)
 
@@ -334,7 +335,10 @@ def main():
     blank = photo.copy()
     blank.paste(Image.fromarray(u8(band)), (bx, by))
     blank.resize((PHOTO_W, PHOTO_H), Image.LANCZOS).save(
-        os.path.join(OUT, "photo.webp"), quality=84, method=6)
+        os.path.join(OUT, "photo.webp"), quality=78, method=6)
+    # tiny first-paint version, eyes still in, shown while the rest arrives
+    photo.resize((480, 320), Image.LANCZOS).save(
+        os.path.join(OUT, "photo-lq.webp"), quality=50, method=6)
     poster = photo.resize((1600, round(1600 * photo.height / photo.width)), Image.LANCZOS)
     poster.save(os.path.join(OUT, "poster.jpg"), quality=82, optimize=True, progressive=True)
 
@@ -344,7 +348,7 @@ def main():
     log("flash")
     flash = Image.open(os.path.join(ROOT, SRC_FLASH)).convert("RGB")
     flash.thumbnail((1600, 2400), Image.LANCZOS)
-    flash.save(os.path.join(OUT, "flash.jpg"), quality=80, optimize=True, progressive=True)
+    flash.save(os.path.join(OUT, "flash.webp"), quality=76, method=6)
 
     log("last screen")
     photocopy(flash).save(os.path.join(OUT, "xerox.png"), optimize=True)

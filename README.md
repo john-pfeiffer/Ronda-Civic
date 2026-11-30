@@ -27,7 +27,7 @@ Import the repository and leave the settings alone (framework preset: Other, no 
 
 ## Things to change
 
-- **Album links:** the `CONFIG` block at the top of `main.js`. The two links currently open a search for the band on each service; replace them with the album's own pages.
+- **Spotify and Apple Music links:** the `CONFIG` block at the top of `main.js`.
 - **How far the zoom goes, how big the eyes get:** the constants just under `CONFIG`.
 
 ## Files

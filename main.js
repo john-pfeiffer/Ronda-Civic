@@ -7,9 +7,8 @@
   const CONFIG = {
     artist: 'Ronda Civic',
     links: {
-      // Swap these for the album's own pages. Until then they open a search for the band.
-      spotify: 'https://open.spotify.com/search/Ronda%20Civic',
-      appleMusic: 'https://music.apple.com/us/search?term=Ronda%20Civic',
+      spotify: 'https://open.spotify.com/artist/3YkNqaBzDPaBd7e2CiHYG7',
+      appleMusic: 'https://music.apple.com/us/artist/ronda-civic/1875468214',
     },
   };
 
@@ -69,6 +68,7 @@ uniform vec4 uHole[6];  // x, y, reach, radius of the black-out
 uniform float uTiles;
 uniform float uTileR;
 uniform float uFade;
+uniform float uBandOn;
 
 void main() {
   vec2 s = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) - uCenter;
@@ -96,7 +96,7 @@ void main() {
   vec2 be = min(bv, 1.0 - bv) * uBand.zw;
   float inBand = clamp(min(be.x, be.y) / 14.0, 0.0, 1.0);
   vec2 bc = clamp(bv, 0.0, 1.0);
-  col = mix(col, texture2D(uEyes, bc).rgb, inBand);
+  col = mix(col, texture2D(uEyes, bc).rgb, inBand * uBandOn);
   vec3 glint = texture2D(uGlint, bc).rgb * inBand;
   float open = texture2D(uMask, bc).r * inBand;
 
@@ -143,6 +143,8 @@ void main() {
   const view = { w: 1, h: 1, dpr: 1, scale: 1, fx: 960, fy: 640 };
   const state = {
     mode: 'loading', // loading | play | fading | show | end
+    live: false, // the eyes are in
+    hd: false, // the sharp close-up of the eyes is in
     zoom: 1,
     zoomTarget: 1,
     rot: 0,
@@ -167,31 +169,42 @@ void main() {
     return new Promise((resolve, reject) => {
       const im = new Image();
       im.decoding = 'async';
-      im.onload = () => resolve(im);
+      im.onload = () => {
+        // finish decoding before it is handed to the GPU, so the swap does not stutter
+        if (im.decode) im.decode().then(() => resolve(im), () => resolve(im));
+        else resolve(im);
+      };
       im.onerror = () => reject(new Error('could not load ' + src));
       im.src = src;
     });
   }
 
-  function makeTexture(unit, image, premultiply) {
+  const textures = [];
+
+  // Puts an image (or, with no image, one black pixel) on a texture unit, replacing what was there.
+  function setTexture(unit, image, premultiply) {
     const tex = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !!premultiply);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    const pow2 = (n) => (n & (n - 1)) === 0;
-    if (gl.isWebGL2 || (pow2(image.width) && pow2(image.height))) {
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    if (image) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      const pow2 = (n) => (n & (n - 1)) === 0;
+      if (gl.isWebGL2 || (pow2(image.width) && pow2(image.height))) {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      }
     } else {
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
     }
-    return tex;
+    if (textures[unit]) gl.deleteTexture(textures[unit]);
+    textures[unit] = tex;
   }
 
   function compile(type, source) {
@@ -205,7 +218,7 @@ void main() {
   }
 
   function initGL() {
-    const opts = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' };
+    const opts = { alpha: false, antialias: false, depth: false, stencil: false, desynchronized: true, powerPreference: 'high-performance' };
     gl = canvas.getContext('webgl2', opts);
     if (gl) gl.isWebGL2 = true;
     else gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
@@ -225,7 +238,7 @@ void main() {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     for (const name of ['uRes', 'uCenter', 'uFocus', 'uInvScale', 'uRot', 'uImg', 'uBand', 'uPhoto', 'uEyes',
-      'uMask', 'uGlint', 'uIris', 'uSrc', 'uDst', 'uDir', 'uLens', 'uIrisP', 'uHole', 'uTiles', 'uTileR', 'uFade']) {
+      'uMask', 'uGlint', 'uIris', 'uSrc', 'uDst', 'uDir', 'uLens', 'uIrisP', 'uHole', 'uTiles', 'uTileR', 'uFade', 'uBandOn']) {
       uni[name] = gl.getUniformLocation(prog, name);
     }
   }
@@ -235,29 +248,24 @@ void main() {
     $('link-spotify').href = CONFIG.links.spotify;
     $('link-apple').href = CONFIG.links.appleMusic;
 
-    const [json, photo, eyesImg, maskImg, glintImg, irisImg] = await Promise.all([
+    // 1. A tiny copy of the photo, on screen almost at once.
+    const [json, small] = await Promise.all([
       fetch('assets/eyes.json').then((r) => {
         if (!r.ok) throw new Error('could not load eyes.json');
         return r.json();
       }),
-      loadImage('assets/photo.webp'),
-      loadImage('assets/eyes.webp'),
-      loadImage('assets/eyes-mask.png'),
-      loadImage('assets/eyes-glint.webp'),
-      loadImage('assets/iris.webp'),
+      loadImage('assets/photo-lq.webp'),
     ]);
     info = json;
     initGL();
-    makeTexture(0, photo, false);
-    makeTexture(1, eyesImg, false);
-    makeTexture(2, maskImg, false);
-    makeTexture(3, glintImg, false);
-    makeTexture(4, irisImg, true);
+    setTexture(0, small, false);
+    for (let unit = 1; unit <= 4; unit++) setTexture(unit, null, false);
     gl.uniform1i(uni.uPhoto, 0);
     gl.uniform1i(uni.uEyes, 1);
     gl.uniform1i(uni.uMask, 2);
     gl.uniform1i(uni.uGlint, 3);
     gl.uniform1i(uni.uIris, 4);
+    gl.uniform1f(uni.uBandOn, 0);
     gl.uniform2f(uni.uImg, info.image[0], info.image[1]);
     gl.uniform4f(uni.uBand, info.band[0], info.band[1], info.band[2], info.band[3]);
     gl.uniform1f(uni.uTiles, info.tile.count);
@@ -269,17 +277,36 @@ void main() {
     state.mode = 'play';
     state.lastActive = performance.now();
     requestAnimationFrame(frame);
-    requestAnimationFrame(() => canvas.classList.add('ready'));
+    canvas.classList.add('ready');
 
-    // Fetch what the ending needs once the picture is up.
+    // 2. The full photo and the eyes. They go in together: the full photo has blank eyes.
+    const [photo, maskImg, glintImg, irisImg] = await Promise.all([
+      loadImage('assets/photo.webp'),
+      loadImage('assets/eyes-mask.png'),
+      loadImage('assets/eyes-glint.webp'),
+      loadImage('assets/iris.webp'),
+    ]);
+    setTexture(0, photo, false);
+    setTexture(2, maskImg, false);
+    setTexture(3, glintImg, false);
+    setTexture(4, irisImg, true);
+    state.live = true;
+    touch();
+
+    // 3. The sharp close-up of the eyes, for when they get big.
+    const eyesImg = await loadImage('assets/eyes.webp');
+    setTexture(1, eyesImg, false);
+    gl.uniform1f(uni.uBandOn, 1);
+    state.hd = true;
+    touch();
+
+    // 4. What the ending needs, last so it never competes with the picture.
     clip.preload = 'auto';
     clip.src = 'assets/video.mp4';
     clip.load();
-    flash.src = 'assets/flash.jpg';
-    new Image().src = 'assets/xerox.png';
-    new Image().src = 'assets/toner.png';
-    new Image().src = 'assets/tape-1.webp';
-    new Image().src = 'assets/tape-4.webp';
+    for (const src of ['assets/flash.webp', 'assets/xerox.png', 'assets/logo.png', 'assets/toner.png',
+      'assets/tape-1.webp', 'assets/tape-4.webp']) new Image().src = src;
+    flash.src = 'assets/flash.webp';
   }
 
   function setupEyes() {
@@ -295,7 +322,7 @@ void main() {
       ox: 0, oy: 0, // where the iris is, relative to its place in the photo
       black: false,
       blackAmt: 0,
-      lag: 0.055 + 0.012 * e.person + 0.004 * (i % 2),
+      lag: 0.038 + 0.008 * e.person + 0.003 * (i % 2),
       // filled in each frame
       dx: e.c[0], dy: e.c[1], grow: 1, r: e.r,
     }));
@@ -480,7 +507,7 @@ void main() {
   }
 
   function poke(e) {
-    if (state.mode !== 'play' || e.black) return;
+    if (state.mode !== 'play' || !state.live || e.black) return;
     e.black = true;
     primeClip();
     touch();
@@ -833,6 +860,7 @@ void main() {
 
   start().catch((err) => {
     console.error(err);
+    if (state.mode !== 'loading') return; // something is already on screen; leave it
     // No WebGL or a failed download: show the photo as it is.
     const img = new Image();
     img.className = 'fallback';
