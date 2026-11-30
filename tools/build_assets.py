@@ -19,8 +19,8 @@ What it makes
     logo.png         the band logo
     toner.png        speckle used to wear the lettering on the last screen
     tape-N.webp      pieces of black tape cut out of the scan, for the two links
-    video.mp4        IMG_7321.mov minus its first second, as H.264 (the .mov is HEVC, which
-                     most browsers refuse)
+    video.mp4        IMG_7321.mov minus its first second, sped up, as H.264 (the .mov is
+                     HEVC, which most browsers refuse)
     poster.jpg       the photo as it is, shown if WebGL is unavailable
     share.jpg        1200x630 crop of the photo for link previews
     icon-*.png       one of the eyes, for the browser tab, search results and home screen
@@ -45,6 +45,7 @@ OUT = os.path.join(ROOT, "assets")
 SRC_PHOTO = "MCF06551.jpeg"
 SRC_FLASH = "DSCF1479.jpeg"
 SRC_VIDEO = "IMG_7321.mov"
+VIDEO_SPEED = 3                    # how many times faster than filmed the video plays
 SRC_LOGO = "6998b32f2bced49ebf41c9ce_RC_v1 Large.png"
 SRC_TAPE = "valeria-reverdo-L9pXCSkmyQM-unsplash.jpg"
 TAPE_USED = (1, 4)                 # which pieces of tape the page uses, counted top to bottom
@@ -229,6 +230,8 @@ def build_eyes(photo):
             c=[round(cx / f, 3), round(cy / f, 3)],
             a=round(float(np.abs(along).max()) / f, 3),
             b=round(float(np.abs(across).max()) / f, 3),
+            top=round(float(-across.min()) / f, 3),   # opening above / below its centre line
+            bot=round(float(across.max()) / f, 3),
             ang=round(ang, 4),
             iris=[round(ix / f, 3), round(iy / f, 3)],
             r=round(ir / f, 3),
@@ -402,7 +405,12 @@ def main():
         log("video")
         subprocess.run([
             "ffmpeg", "-v", "error", "-y", "-i", os.path.join(ROOT, SRC_VIDEO),
-            "-ss", "1",  # the first second is cut
+            # The clip has black bars baked in above and below, and its own black is slightly
+            # grey: trim to the picture and pull the black point down to true black.
+            # ...and drop the first second, then speed it up.
+            "-vf", "trim=start=1,crop=1080:1680:0:120,"
+                   "colorlevels=rimin=0.04:gimin=0.04:bimin=0.04,"
+                   f"setpts=(PTS-STARTPTS)/{VIDEO_SPEED},fps=24000/1001",
             "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "23", "-profile:v", "high",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(OUT, "video.mp4"),
         ], check=True)
