@@ -429,7 +429,7 @@ void main() {
           sum += k.turn;
           abs += Math.abs(k.turn);
         }
-        if (Math.abs(sum) > 3.3 && Math.abs(sum) > abs * 0.85) {
+        if (Math.abs(sum) > 3.9 && Math.abs(sum) > abs * 0.85) {
           gesture.spinning = true;
           gesture.spinSign = Math.sign(sum);
           gesture.against = 0;
