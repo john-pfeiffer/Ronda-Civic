@@ -218,7 +218,7 @@ void main() {
   }
 
   function initGL() {
-    const opts = { alpha: false, antialias: false, depth: false, stencil: false, desynchronized: true, powerPreference: 'high-performance' };
+    const opts = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' };
     gl = canvas.getContext('webgl2', opts);
     if (gl) gl.isWebGL2 = true;
     else gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
